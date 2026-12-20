@@ -227,8 +227,10 @@ async function completeCapturedPayment(params: {
       .returning({ amount: holds.amount });
 
     if (result.length === 0) {
+      // Razorpay may already have captured this payment; the ids are what a
+      // manual refund or reconciliation needs.
       logger.warn(
-        { bookingId },
+        { bookingId, razorpayOrderId, razorpayPaymentId },
         "completeCapturedPayment: hold not pending — skipping",
       );
       return;
@@ -261,7 +263,7 @@ async function completeCapturedPayment(params: {
   return completed;
 }
 
-async function publishPaymentFailed(
+export async function publishPaymentFailed(
   bookingId: string,
   reason:
     | "payment_declined"
