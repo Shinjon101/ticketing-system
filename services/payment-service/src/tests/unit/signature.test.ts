@@ -38,6 +38,12 @@ describe("verifyPaymentSignature", () => {
   it("rejects an empty signature", () => {
     expect(verifyPaymentSignature(orderId, paymentId, secret, "")).toBe(false);
   });
+
+  it("rejects non-empty different length signature", () => {
+    expect(verifyPaymentSignature(orderId, paymentId, secret, "abcedfgh")).toBe(
+      false,
+    );
+  });
 });
 
 describe("verifyWebhookSignature", () => {
