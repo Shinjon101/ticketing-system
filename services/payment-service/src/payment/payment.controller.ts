@@ -1,5 +1,6 @@
 import type { Request, Response, RequestHandler } from "express";
 import { paymentService } from "./payment.service";
+import { BadRequestError, ValidationError } from "@ticketing/common";
 
 export const createOrderHandler: RequestHandler = async (
   req: Request,
@@ -35,7 +36,15 @@ export const webhookHandler: RequestHandler = async (
   req: Request,
   res: Response,
 ): Promise<void> => {
-  const signature = req.headers["x-razorpay-signature"] as string;
+  const signature = req.headers["x-razorpay-signature"];
+
+  if (!signature) {
+    throw new BadRequestError();
+  }
+
+  if (typeof signature !== "string") {
+    throw new ValidationError();
+  }
   // rawBody is attached by the raw body parser middleware in app.ts
   const rawBody = (req as Request & { rawBody: string }).rawBody;
   await paymentService.handleWebhook(rawBody, signature);
