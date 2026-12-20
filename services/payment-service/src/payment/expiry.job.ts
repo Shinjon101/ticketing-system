@@ -1,10 +1,8 @@
 import { db } from "@/db";
 import { logger } from "@/config/logger";
 import { holds } from "./hold.table";
-import { outboxRepository } from "@/outbox/outbox.repository";
-import { TOPICS } from "@ticketing/kafka-client";
 import { eq, lt, and } from "@ticketing/db";
-import crypto from "crypto";
+import { publishPaymentFailed } from "./payment.service";
 
 const INTERVAL_MS = 30_000;
 
@@ -35,41 +33,21 @@ export async function runExpiryCheck(): Promise<void> {
 
     if (expired.length === 0) return;
 
-    logger.info(
-      { count: expired.length },
-      "Found expired holds — publishing payment.failed",
-    );
-
+    let skipped = 0;
     for (const hold of expired) {
-      await db.transaction(async (tx) => {
-        await tx
-          .update(holds)
-          .set({ status: "failed", updatedAt: new Date() })
-          .where(
-            and(
-              eq(holds.bookingId, hold.bookingId),
-              eq(holds.status, "pending"),
-            ),
-          );
-
-        await outboxRepository.createWithTx(tx, {
-          topic: TOPICS.PAYMENT_FAILED,
-          payload: {
-            messageId: crypto.randomUUID(),
-            bookingId: hold.bookingId,
-            reason: "hold_expired",
-            failedAt: new Date().toISOString(),
-          },
-        });
-      });
-
-      logger.info(
-        { bookingId: hold.bookingId },
-        "Hold expired — payment.failed queued",
+      const published = await publishPaymentFailed(
+        hold.bookingId,
+        "hold_expired",
       );
+      if (!published) skipped++;
     }
+
+    logger.info(
+      { found: expired.length, failed: expired.length - skipped, skipped },
+      "Expiry check complete",
+    );
   } catch (err) {
-    logger.error({ err }, "Expiry job cycle failed — will retry");
+    logger.error({ err }, "Expiry job cycle failed: will retry");
   }
 }
 
