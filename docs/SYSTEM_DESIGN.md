@@ -82,11 +82,6 @@ For now, Users do not pick a specific seat. They request "X seats for event Y" a
 - GitOps CD (ArgoCD, syncs `k8s/` from `main`)
 - Observability (kube-prometheus-stack, Grafana Alloy, Loki via Helm)
 
-### To add later
-
-- Azure deployment (AKS) + Terraform. In progress: `infra/terraform/` provisions a VNet and node subnet as practice, the AKS cluster itself is next
-
----
 
 ## 4. System Architecture
 
