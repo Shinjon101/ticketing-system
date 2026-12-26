@@ -14,7 +14,7 @@ spec:
       restartPolicy: Never
       containers:
         - name: migrate
-          image: ghcr.io/shinjon101/ticketing-event-service:sha-c9a265b
+          image: ghcr.io/shinjon101/ticketing-event-service:sha-dbc5ff6
           command: ["node", "dist/db/migrate.js"]
           envFrom:
             - secretRef: { name: event-service-secrets }

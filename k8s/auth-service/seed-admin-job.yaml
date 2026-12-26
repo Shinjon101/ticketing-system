@@ -13,7 +13,7 @@ spec:
       restartPolicy: Never
       containers:
         - name: seed-admin
-          image: ghcr.io/shinjon101/ticketing-auth-service:sha-c9a265b
+          image: ghcr.io/shinjon101/ticketing-auth-service:sha-dbc5ff6
           command: ["node", "dist/db/seed-admin.js"]
           envFrom:
             - secretRef: { name: auth-service-secrets }
