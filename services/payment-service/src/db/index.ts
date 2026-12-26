@@ -4,7 +4,7 @@ import { createDb, type DbTransaction } from "@ticketing/db";
 import * as schema from "./schema";
 export const { connectDB, db, disconnectDB, getPoolStats } = createDb({
   connectionString: env.DATABASE_URL,
-  serviceName: "booking-service",
+  serviceName: "payment-service",
   schema,
   logger,
   pool: {
