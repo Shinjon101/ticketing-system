@@ -33,7 +33,7 @@ spec:
     spec:
       containers:
         - name: booking-service
-          image: ghcr.io/shinjon101/ticketing-booking-service:sha-928955c
+          image: ghcr.io/shinjon101/ticketing-booking-service:sha-c9a265b
           ports:
             - containerPort: 4005
           envFrom:
