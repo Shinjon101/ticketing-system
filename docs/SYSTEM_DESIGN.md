@@ -1335,6 +1335,7 @@ ArgoCD (in cluster):
 | `proxy-addr` 2.0.7 (CRITICAL)                      | `express`, all 5 services                | lockfile refresh to 2.0.8                 |
 | `axios` 1.18.1 (HIGH)                              | `razorpay`, payment-service              | lockfile refresh to 1.20.0                |
 | `busybox` 1.38.0-r9 (HIGH)                         | Alpine OS packages in `node:22-alpine`   | `apk upgrade` in `runner`                 |
+| `axios` 1.20.0 (HIGH)                              | `razorpay`, payment-service              | lockfile refresh to 1.23.0                |
 
 None of these were in code that changed in the failing commit, a new CVE was published against a package already in the image or the lockfile.
 
@@ -1792,7 +1793,7 @@ directly: these tables reached millions of rows across repeated test runs~~
 
 **Why:** A vulnerable image never reaches the registry, so ArgoCD can't deploy it. Only fixable CVEs fail the build, so every failure is actionable.
 
-**Tradeoff:** Newly published CVEs fail unrelated pushes (5 times so far, none caused by the commit itself). No reachability analysis, it flags code the app never runs.
+**Tradeoff:** Newly published CVEs fail unrelated pushes (6 times so far, none caused by the commit itself). No reachability analysis, it flags code the app never runs.
 
 ---
 
