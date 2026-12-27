@@ -356,7 +356,7 @@ describe("bookingService.onPaymentFailed: compensation branch", () => {
 describe("bookingService.getById — access control", () => {
   it("throws 403 when the booking belongs to a different user", async () => {
     const booking = makeBooking({ userId: "someone-else" });
-    vi.mocked(bookingCache.get).mockResolvedValue(null);
+    vi.mocked(bookingCache.get).mockResolvedValue(undefined);
     vi.mocked(bookingRepository.findById).mockResolvedValue(booking);
 
     await expect(
@@ -365,7 +365,7 @@ describe("bookingService.getById — access control", () => {
   });
 
   it("throws 404 when the booking doesn't exist", async () => {
-    vi.mocked(bookingCache.get).mockResolvedValue(null);
+    vi.mocked(bookingCache.get).mockResolvedValue(undefined);
     vi.mocked(bookingRepository.findById).mockResolvedValue(undefined);
 
     await expect(
