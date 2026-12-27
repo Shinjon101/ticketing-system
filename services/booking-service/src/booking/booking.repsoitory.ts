@@ -3,8 +3,10 @@ import { eq } from "@ticketing/db";
 import { Booking, bookings, NewBooking } from "./booking.table";
 import { processedEvents } from "@/outbox/processed-events.table";
 
+export type getReturnType = Promise<Booking | undefined>;
+
 export const bookingRepository = {
-  findById: async (id: string): Promise<Booking | undefined> => {
+  findById: async (id: string): getReturnType => {
     const result = await db
       .select()
       .from(bookings)
@@ -13,7 +15,7 @@ export const bookingRepository = {
     return result[0];
   },
 
-  findByIdWithTx: async (tx: Tx, id: string): Promise<Booking | undefined> => {
+  findByIdWithTx: async (tx: Tx, id: string): getReturnType => {
     const result = await tx
       .select()
       .from(bookings)

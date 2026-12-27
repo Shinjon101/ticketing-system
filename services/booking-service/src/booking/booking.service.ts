@@ -40,7 +40,7 @@ export const bookingService = {
     let booking = await bookingCache.get(id);
 
     if (!booking) {
-      booking = (await bookingRepository.findById(id)) as Booking;
+      booking = await bookingRepository.findById(id);
       if (!booking) throw new NotFoundError("Booking not found");
 
       await bookingCache.set(booking);
