@@ -1,7 +1,7 @@
 import { db, type Tx } from "@/db";
 import { events } from "./events.table";
 import type { Event, NewEvent } from "./events.table";
-import { and, desc, eq, sql } from "@ticketing/db";
+import { and, desc, eq, ne, sql } from "@ticketing/db";
 
 export const eventsRepository = {
   findAll: async (): Promise<Event[]> => {
@@ -39,16 +39,9 @@ export const eventsRepository = {
         updatedAt: new Date(),
         version: sql<number>`${events.version} + 1`,
       })
-      .where(and(eq(events.id, id)))
+      .where(and(eq(events.id, id), ne(events.status, "cancelled")))
       .returning();
 
     return updated;
-  },
-
-  cancel: async (id: string): Promise<void> => {
-    await db
-      .update(events)
-      .set({ status: "cancelled" })
-      .where(and(eq(events.id, id)));
   },
 };
