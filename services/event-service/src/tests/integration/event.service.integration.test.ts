@@ -1,5 +1,5 @@
 import { connectDB, db } from "@/db";
-import { eq, sql } from "@ticketing/db";
+import { eq } from "@ticketing/db";
 import { eventService } from "@/events/event.service";
 import { events } from "@/events/events.table";
 import { outboxEvents } from "@/outbox/outbox.table";
