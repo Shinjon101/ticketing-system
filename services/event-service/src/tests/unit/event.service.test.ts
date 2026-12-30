@@ -159,6 +159,21 @@ describe("eventService.update", () => {
     expect(outboxRepository.createWithTx).not.toHaveBeenCalled();
   });
 
+  it("throws 400 and queues nothing when a concurrent cancel wins the race", async () => {
+    const existing = makeEvent({ status: "active" });
+    vi.mocked(eventsRepository.findById).mockResolvedValue(existing);
+    vi.mocked(eventsRepository.updateWithTx).mockResolvedValue(undefined);
+
+    await expect(
+      eventService.update(existing.id, { title: "New title" }),
+    ).rejects.toMatchObject({
+      statusCode: 400,
+      message: "Cannot update a cancelled event",
+    });
+    expect(outboxRepository.createWithTx).not.toHaveBeenCalled();
+    expect(eventsCache.invalidateDetail).not.toHaveBeenCalled();
+  });
+
   it("updates the event and queues an EVENT_UPDATED outbox row with a full snapshot", async () => {
     const existing = makeEvent({ status: "draft" });
     const updated = { ...existing, title: "New title" };
@@ -208,6 +223,19 @@ describe("eventService.cancel", () => {
       statusCode: 400,
     });
     expect(outboxRepository.createWithTx).not.toHaveBeenCalled();
+  });
+
+  it("throws 400 and queues nothing when a concurrent cancel wins the race", async () => {
+    const existing = makeEvent({ status: "active" });
+    vi.mocked(eventsRepository.findById).mockResolvedValue(existing);
+    vi.mocked(eventsRepository.updateWithTx).mockResolvedValue(undefined);
+
+    await expect(eventService.cancel(existing.id)).rejects.toMatchObject({
+      statusCode: 400,
+      message: "Event is already cancelled",
+    });
+    expect(outboxRepository.createWithTx).not.toHaveBeenCalled();
+    expect(eventsCache.invalidateDetail).not.toHaveBeenCalled();
   });
 
   it("sets status to cancelled and queues EVENT_UPDATED so Booking Service can react", async () => {

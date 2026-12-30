@@ -1,5 +1,5 @@
 import { connectDB, db } from "@/db";
-import { eq } from "@ticketing/db";
+import { eq, sql } from "@ticketing/db";
 import { eventService } from "@/events/event.service";
 import { events } from "@/events/events.table";
 import { outboxEvents } from "@/outbox/outbox.table";
@@ -66,6 +66,21 @@ describe("eventService.update:  cancelled is terminal, enforced against real sta
 
     const outboxRows = await db.select().from(outboxEvents);
     expect(outboxRows).toHaveLength(0);
+  });
+});
+
+describe("eventsRepository.updateWithTx: cancelled rows are never updated", () => {
+  it("returns undefined and leaves the row unchanged", async () => {
+    const created = await eventService.create(baseInput());
+    await eventService.cancel(created.id);
+    const before = await eventsRepository.findById(created.id);
+
+    const result = await db.transaction((tx) =>
+      eventsRepository.updateWithTx(tx, created.id, { status: "active" }),
+    );
+
+    expect(result).toBeUndefined();
+    expect(await eventsRepository.findById(created.id)).toEqual(before);
   });
 });
 
