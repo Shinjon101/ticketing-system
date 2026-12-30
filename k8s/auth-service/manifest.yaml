@@ -34,7 +34,7 @@ spec:
     spec:
       containers:
         - name: auth-service
-          image: ghcr.io/shinjon101/ticketing-auth-service:sha-417f7e7
+          image: ghcr.io/shinjon101/ticketing-auth-service:sha-13beb33
           ports:
             - containerPort: 4003
           envFrom:
