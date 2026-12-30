@@ -99,7 +99,7 @@ export const eventService = {
 
     await db.transaction(async (tx) => {
       const result = await eventsRepository.updateWithTx(tx, id, input);
-      if (!result) throw new NotFoundError("Event not found");
+      if (!result) throw new BadRequestError("Cannot update a cancelled event");
       updated = result;
 
       await outboxRepository.createWithTx(tx, {
@@ -131,7 +131,7 @@ export const eventService = {
       const result = await eventsRepository.updateWithTx(tx, id, {
         status: "cancelled",
       });
-      if (!result) throw new NotFoundError("Event not found");
+      if (!result) throw new BadRequestError("Event is already cancelled");
       updated = result;
 
       await outboxRepository.createWithTx(tx, {
