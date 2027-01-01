@@ -36,7 +36,7 @@ spec:
     spec:
       containers:
         - name: inventory-service
-          image: ghcr.io/shinjon101/ticketing-inventory-service:sha-13beb33
+          image: ghcr.io/shinjon101/ticketing-inventory-service:sha-965020a
           ports:
             - containerPort: 4006
           envFrom:

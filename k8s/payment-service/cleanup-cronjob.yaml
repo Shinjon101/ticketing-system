@@ -16,7 +16,7 @@ spec:
         spec:
           containers:
           - name: cleanup
-            image: ghcr.io/shinjon101/ticketing-payment-service:sha-13beb33
+            image: ghcr.io/shinjon101/ticketing-payment-service:sha-965020a
             command: ["node", "dist/db/cleanup.js"]
             envFrom:
               - secretRef: { name: payment-service-secrets }
