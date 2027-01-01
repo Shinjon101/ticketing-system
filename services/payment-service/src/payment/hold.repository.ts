@@ -13,18 +13,13 @@ export const holdRepository = {
     return result[0];
   },
 
-  upsertWithTx: async (tx: Tx, data: NewHold): Promise<void> => {
-    await tx
+  createIfAbsentWithTx: async (tx: Tx, data: NewHold): Promise<boolean> => {
+    const inserted = await tx
       .insert(holds)
       .values(data)
-      .onConflictDoUpdate({
-        target: holds.bookingId,
-        set: {
-          status: data.status,
-          expiresAt: data.expiresAt,
-          updatedAt: new Date(),
-        },
-      });
+      .onConflictDoNothing({ target: holds.bookingId })
+      .returning({ bookingId: holds.bookingId });
+    return inserted.length > 0;
   },
 
   isProcessed: async (messageId: string): Promise<boolean> => {

@@ -19,7 +19,7 @@ vi.mock("@/config/env", () => ({
 vi.mock("@/payment/hold.repository", () => ({
   holdRepository: {
     findByBookingId: vi.fn(),
-    upsertWithTx: vi.fn(),
+    createIfAbsentWithTx: vi.fn(),
     isProcessed: vi.fn(),
     markProcessedWithTx: vi.fn(),
   },
@@ -32,12 +32,37 @@ vi.mock("@/payment/payment.repository", () => ({
   },
 }));
 
-const { mockOrdersCreate } = vi.hoisted(() => ({ mockOrdersCreate: vi.fn() }));
+const { mockOrdersCreate, mockSet, mockTransaction } = vi.hoisted(() => ({
+  mockOrdersCreate: vi.fn(),
+  mockSet: vi.fn(),
+  mockTransaction: vi.fn(
+    async (
+      callback: (tx: {
+        update: () => {
+          set: (values: unknown) => {
+            where: () => Promise<void>;
+          };
+        };
+      }) => unknown,
+    ) =>
+      callback({
+        update: () => ({
+          set: (values) => {
+            mockSet(values);
+            return { where: async () => undefined };
+          },
+        }),
+      }),
+  ),
+}));
 
 vi.mock("razorpay", () => ({
   default: vi.fn().mockImplementation(function (this: any) {
     this.orders = { create: mockOrdersCreate };
   }),
+}));
+vi.mock("@/db", () => ({
+  db: { transaction: mockTransaction },
 }));
 
 import { randomUUID } from "crypto";
@@ -62,6 +87,27 @@ const makeHold = (overrides: Partial<Hold> = {}): Hold => ({
 });
 
 beforeEach(() => vi.clearAllMocks());
+
+describe("paymentService.onSeatHeld", () => {
+  it("writes nothing when the message was already processed", async () => {
+    vi.mocked(holdRepository.isProcessed).mockResolvedValue(true);
+
+    await paymentService.onSeatHeld({
+      messageId: "message-1",
+      bookingId: randomUUID(),
+      userId: randomUUID(),
+      eventId: randomUUID(),
+      seatIds: ["seat-1"],
+      seatNumbers: ["Seat 1"],
+      amount: 5000,
+      expiresAt: new Date().toISOString(),
+    });
+
+    expect(holdRepository.isProcessed).toHaveBeenCalledWith("message-1");
+    expect(holdRepository.createIfAbsentWithTx).not.toHaveBeenCalled();
+    expect(holdRepository.markProcessedWithTx).not.toHaveBeenCalled();
+  });
+});
 
 describe("paymentService.createOrder — guard clauses", () => {
   it("throws 404 when there's no hold for the booking", async () => {
@@ -119,6 +165,20 @@ describe("paymentService.createOrder — guard clauses", () => {
 
     expect(result.orderId).toBe("order_existing");
     expect(mockOrdersCreate).not.toHaveBeenCalled(); // no duplicate order created
+  });
+
+  it("extends the hold expiry by Razorpay's payment window plus headroom", async () => {
+    const hold = makeHold({ userId: "me" });
+    vi.mocked(holdRepository.findByBookingId).mockResolvedValue(hold);
+    mockOrdersCreate.mockResolvedValue({ id: "order_new" });
+
+    await paymentService.createOrder(hold.bookingId, "me");
+
+    expect(mockSet).toHaveBeenCalledWith(
+      expect.objectContaining({
+        expiresAt: new Date(hold.expiresAt.getTime() + 20 * 60 * 1000),
+      }),
+    );
   });
 });
 

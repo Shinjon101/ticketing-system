@@ -23,6 +23,9 @@ const razorpay = new Razorpay({
   key_secret: env.RAZORPAY_KEY_SECRET,
 });
 
+const RAZORPAY_PAYMENT_TIMEOUT_MS = 15 * 60 * 1000;
+const PAYMENT_EXPIRY_HEADROOM_MS = 5 * 60 * 1000;
+
 export const paymentService = {
   onSeatHeld: async (msg: BookingSeatHeld): Promise<void> => {
     const {
@@ -36,8 +39,18 @@ export const paymentService = {
       expiresAt,
     } = msg;
 
+    if (await holdRepository.isProcessed(messageId)) {
+      logger.debug(
+        { messageId, bookingId },
+        "booking.seat_held already processed",
+      );
+      return;
+    }
+
+    let created = false;
+
     await db.transaction(async (tx) => {
-      await holdRepository.upsertWithTx(tx, {
+      created = await holdRepository.createIfAbsentWithTx(tx, {
         bookingId,
         userId,
         eventId,
@@ -54,6 +67,14 @@ export const paymentService = {
         TOPICS.BOOKING_SEAT_HELD,
       );
     });
+
+    if (!created) {
+      logger.warn(
+        { messageId, bookingId },
+        "Hold already exists: leaving it unchanged",
+      );
+      return;
+    }
 
     logger.info({ bookingId, expiresAt }, "Hold recorded");
   },
@@ -101,7 +122,15 @@ export const paymentService = {
 
       await tx
         .update(holds)
-        .set({ razorpayOrderId: order.id, updatedAt: new Date() })
+        .set({
+          razorpayOrderId: order.id,
+          updatedAt: new Date(),
+          expiresAt: new Date(
+            hold.expiresAt.getTime() +
+              RAZORPAY_PAYMENT_TIMEOUT_MS +
+              PAYMENT_EXPIRY_HEADROOM_MS,
+          ),
+        })
         .where(eq(holds.bookingId, bookingId));
     });
 
@@ -130,10 +159,8 @@ export const paymentService = {
     if (hold.userId !== userId) throw new ForbiddenError("Forbidden");
     if (hold.status !== "pending")
       throw new ConflictError(`Hold is already ${hold.status}`);
-
-    if (new Date() > hold.expiresAt) {
-      await publishPaymentFailed(bookingId, "hold_expired");
-      throw new GoneError("Seat hold expired — please try booking again");
+    if (hold.razorpayOrderId !== razorpayOrderId) {
+      throw new NotFoundError("Order does not belong to this booking");
     }
 
     if (
@@ -148,7 +175,6 @@ export const paymentService = {
         { bookingId, razorpayOrderId },
         "Signature verification failed",
       );
-      await publishPaymentFailed(bookingId, "signature_mismatch");
       throw new BadRequestError("Payment signature verification failed");
     }
 
@@ -203,7 +229,16 @@ export const paymentService = {
     }
 
     if (event.event === "payment.failed" && payment.status === "created") {
-      await publishPaymentFailed(payment.bookingId, "payment_declined");
+      // One declined attempt, not a failed booking: the customer can retry on the
+      // same order until the hold expires.
+      logger.info(
+        {
+          bookingId: payment.bookingId,
+          razorpayOrderId: paymentEntity.order_id,
+          razorpayPaymentId: paymentEntity.id,
+        },
+        "Payment attempt declined: hold stays pending",
+      );
     }
   },
 };

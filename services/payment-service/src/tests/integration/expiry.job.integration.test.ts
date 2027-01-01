@@ -20,7 +20,7 @@ const seedHold = async (
 ): Promise<string> => {
   const bookingId = randomUUID();
   await db.transaction((tx) =>
-    holdRepository.upsertWithTx(tx, {
+    holdRepository.createIfAbsentWithTx(tx, {
       bookingId,
       userId: randomUUID(),
       eventId: randomUUID(),

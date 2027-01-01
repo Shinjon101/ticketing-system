@@ -256,6 +256,7 @@ confirmed -> cancelled  (future phase - user-initiated cancellation)
 
 - Maintains a local `holds` read-model, populated entirely from Kafka (`booking-seat-held`)
 - Creates Razorpay orders on demand (`POST /payments/orders`)
+- Extends a hold's expiry by 20 minutes when creating an order (15-minute Razorpay payment window plus 5 minutes of headroom)
 - Verifies payment via two independent paths:
   1. **Client-driven verification** (`POST /payments/verify`) HMAC-SHA256 signature check against `orderId|paymentId`
   2. **Razorpay webhook** (`POST /payments/webhook`) signed with a separate webhook secret, verified against the raw request body
@@ -264,7 +265,7 @@ confirmed -> cancelled  (future phase - user-initiated cancellation)
 **Produces (Kafka):**
 
 - `payment-completed`- signature verified AND hold was in `pending` state
-- `payment-failed`- signature invalid, hold expired, or webhook reports decline
+- `payment-failed`- hold expired. Neither a declined attempt (`payment.failed` webhook) nor an invalid signature on `/verify` fails the hold: the customer can retry, or the genuine webhook can still confirm the payment, until the hold expires
 
 **Consumes (Kafka):**
 
@@ -566,7 +567,7 @@ export const TOPICS = {
 
 ```
 
-> Fired when a booking that already holds seats fails downstream (payment declined, hold expired, signature mismatch). Inventory releases the seats back to `available` and restores the Redis availability counter. This is the saga's rollback path.
+> Fired when a booking that already holds seats fails downstream (hold expired). Inventory releases the seats back to `available` and restores the Redis availability counter. This is the saga's rollback path.
 
 ---
 
@@ -739,7 +740,9 @@ if (!set) {
    - Cache updated booking in Redis
 
 6. Payment Service consumes booking-seat-held:
-   - INSERT/UPDATE INTO holds (booking_id, ..., status='pending', expires_at)
+   - Skip if messageId is already in processed_events
+   - INSERT INTO holds (booking_id, ..., status='pending', expires_at)
+     ON CONFLICT DO NOTHING, so a repeated message can't reopen a settled hold
    - INSERT INTO processed_events
 
 7. Client -> POST /payments/orders { bookingId }
@@ -801,14 +804,13 @@ Steps 1->3 identical.
 
 ---
 
-### 10.3 Failed booking payment declined or hold expired (compensation flow)
+### 10.3 Failed booking hold expired (compensation flow)
 
 ```text
 Steps 1->6 identical to 10.1 (booking reaches seat_held, hold created in Payment Service).
 
-7. Either:
-   (a) Payment fails signature verification, or Razorpay reports payment.failed, or
-   (b) The 30s hold-expiry job in Payment Service finds a pending hold past expiresAt
+7. The 30s hold-expiry job in Payment Service finds a pending hold past expiresAt
+   (the customer abandoned checkout, or every attempt was declined)
 
    Payment Service:
    - Atomic UPDATE holds SET status='failed' WHERE status='pending' (guards against
@@ -829,7 +831,7 @@ Steps 1->6 identical to 10.1 (booking reaches seat_held, hold created in Payment
    - INCR seats:available:{eventId} by released count in Redis
 
 10. User polls -> GET /bookings/{bookingId}
-   Response: { status: 'failed', reason: 'hold_expired' | 'payment_declined' | 'signature_mismatch' }
+   Response: { status: 'failed', reason: 'hold_expired' }
 
 ```
 
